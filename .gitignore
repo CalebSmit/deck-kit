@@ -1,0 +1,9 @@
+# Decks hold firm and client material: never committed. Only the invented example is tracked.
+/decks/*
+!/decks/example/
+/decks/example/shots/
+/decks/example/*.html
+/decks/example/*.pdf
+__pycache__/
+*.pyc
+.DS_Store

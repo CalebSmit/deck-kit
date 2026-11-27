@@ -1,0 +1,307 @@
+{
+  "title": "Sample: Q3 operations review",
+  "theme": {
+    "ink": "#0c0e11",
+    "paper": "#f2eee6",
+    "accent": "#3fe0ad",
+    "accent2": "#7aa7ff",
+    "display": "serif"
+  },
+  "slides": [
+    {
+      "type": "boring",
+      "title": "Q3 Operations Review",
+      "bullets": [
+        "Agenda",
+        "Utilization update",
+        "Client feedback",
+        "Next steps",
+        "Questions"
+      ],
+      "then": "Let’s not.",
+      "notes": "Open on the slide everyone expects. Press → once: it falls apart and the real deck starts."
+    },
+    {
+      "type": "title",
+      "kicker": "Sample deck · invented figures",
+      "title": "Q3, in one picture at a time.",
+      "highlight": "one picture",
+      "sub": "Operations review for a made-up 40-person advisory firm, to show what this kit does.",
+      "meta": "Operations team · October 2026",
+      "notes": "Every figure in this sample is invented. Replace them with real ones, and give each a source."
+    },
+    {
+      "type": "number",
+      "kicker": "Billable utilization",
+      "value": "78%",
+      "label": "of available hours were billed in Q3, up from 71% in Q2.",
+      "context": "The target for the year is 75%. Two of three teams are above it.",
+      "source": "Source: time-entry export, 30 September (sample)",
+      "notes": [
+        "Lead with the headline number.",
+        "Then the context: it beats the target, and not every team does."
+      ]
+    },
+    {
+      "type": "bars",
+      "kicker": "By team",
+      "title": "Advisory carried the quarter.",
+      "highlight": "Advisory",
+      "suffix": "%",
+      "items": [
+        {
+          "label": "Advisory",
+          "value": 86,
+          "highlight": true
+        },
+        {
+          "label": "Tax",
+          "value": 79
+        },
+        {
+          "label": "Audit support",
+          "value": 64
+        }
+      ],
+      "callout": "Audit support lost two people in July; the hiring plan is on slide 8.",
+      "source": "Source: time-entry export (sample)",
+      "notes": [
+        "Three teams, one standout.",
+        "Press again to dim the others and explain the gap."
+      ]
+    },
+    {
+      "type": "line",
+      "kicker": "Turnaround",
+      "title": "Days from engagement to first draft",
+      "suffix": "d",
+      "points": [
+        {
+          "label": "Jan",
+          "value": 19
+        },
+        {
+          "label": "Feb",
+          "value": 18
+        },
+        {
+          "label": "Mar",
+          "value": 20
+        },
+        {
+          "label": "Apr",
+          "value": 17
+        },
+        {
+          "label": "May",
+          "value": 15
+        },
+        {
+          "label": "Jun",
+          "value": 14
+        },
+        {
+          "label": "Jul",
+          "value": 15
+        },
+        {
+          "label": "Aug",
+          "value": 12
+        },
+        {
+          "label": "Sep",
+          "value": 11
+        }
+      ],
+      "callout": {
+        "at": 4,
+        "text": "May: the shared templates went live."
+      },
+      "source": "Source: engagement tracker (sample)",
+      "notes": [
+        "Nine months, falling steadily.",
+        "The bend is May, when the templates went in."
+      ]
+    },
+    {
+      "type": "statement",
+      "kicker": "What changed",
+      "text": "We stopped starting every engagement from a blank page.",
+      "highlight": "blank page",
+      "then": "Templates, a shared library and one review step did more than any new hire.",
+      "notes": [
+        "The one sentence to remember from this review.",
+        "Then why."
+      ],
+      "tone": "accent"
+    },
+    {
+      "type": "compare",
+      "kicker": "Before and after",
+      "title": "How a first draft gets made",
+      "left": {
+        "label": "Before",
+        "points": [
+          "Start from last year’s file",
+          "Rebuild the tables by hand",
+          "Two rounds of review"
+        ]
+      },
+      "right": {
+        "label": "Now",
+        "points": [
+          "Start from the shared template",
+          "Tables fill from the export",
+          "One review, with a checklist"
+        ]
+      },
+      "notes": [
+        "How it used to work.",
+        "How it works now."
+      ],
+      "tone": "light"
+    },
+    {
+      "type": "steps",
+      "kicker": "Q4 plan",
+      "title": "Four moves before year end",
+      "build": "each",
+      "steps": [
+        {
+          "title": "Hire two",
+          "text": "Backfill audit support by mid-November."
+        },
+        {
+          "title": "Template tax",
+          "text": "Bring the tax team onto the shared library."
+        },
+        {
+          "title": "Measure",
+          "text": "Track turnaround weekly, by team."
+        },
+        {
+          "title": "Review",
+          "text": "Report back in the January review."
+        }
+      ],
+      "notes": [
+        "Hiring first.",
+        "Then tax joins the templates.",
+        "Measure weekly.",
+        "And we report back in January."
+      ]
+    },
+    {
+      "type": "grid",
+      "kicker": "Scorecard",
+      "title": "The quarter in six numbers",
+      "cells": [
+        {
+          "value": "78%",
+          "title": "Utilization",
+          "text": "Target 75%"
+        },
+        {
+          "value": "11d",
+          "title": "Turnaround",
+          "text": "From 19 days in January"
+        },
+        {
+          "value": "4.6",
+          "title": "Client score",
+          "text": "Out of 5, 38 responses"
+        },
+        {
+          "value": "92%",
+          "title": "On-time delivery",
+          "text": "Deadlines met in Q3"
+        },
+        {
+          "value": "2",
+          "title": "Open roles",
+          "text": "Audit support"
+        },
+        {
+          "value": "$1.4M",
+          "title": "Billed",
+          "text": "Q3, all teams"
+        }
+      ],
+      "notes": "Six numbers for anyone who reads only one slide."
+    },
+    {
+      "type": "table",
+      "kicker": "By team",
+      "title": "Where each team stands",
+      "columns": [
+        "Team",
+        "Utilization",
+        "Turnaround",
+        "Open roles"
+      ],
+      "rows": [
+        [
+          "Advisory",
+          "86%",
+          "9 days",
+          "0"
+        ],
+        [
+          "Tax",
+          "79%",
+          "12 days",
+          "0"
+        ],
+        [
+          "Audit support",
+          "64%",
+          "14 days",
+          "2"
+        ]
+      ],
+      "highlightRow": 2,
+      "notes": "The detail behind the scorecard. Audit support is the one to watch.",
+      "tone": "light"
+    },
+    {
+      "type": "list",
+      "kicker": "Decisions needed",
+      "title": "Three things we need from this room",
+      "items": [
+        {
+          "text": "Approve two audit support hires",
+          "detail": "Budgeted; needs sign-off to post the roles."
+        },
+        {
+          "text": "Make the templates the default",
+          "detail": "Every new engagement starts from the library."
+        },
+        {
+          "text": "Move the review to January",
+          "detail": "So Q4 has a full quarter of data."
+        }
+      ],
+      "notes": [
+        "First decision.",
+        "Second.",
+        "Third."
+      ]
+    },
+    {
+      "type": "quote",
+      "text": "The draft was ready before our kickoff call ended.",
+      "highlight": "before our kickoff call ended",
+      "by": "Client feedback",
+      "role": "Q3 survey (sample)",
+      "notes": "One line from the survey, in the client’s words."
+    },
+    {
+      "type": "end",
+      "kicker": "Q3 operations review",
+      "title": "Questions?",
+      "sub": "The full numbers are in the shared folder.",
+      "contact": "Operations team",
+      "notes": "Leave this up during questions."
+    }
+  ]
+}
