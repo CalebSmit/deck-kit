@@ -1276,7 +1276,10 @@ function shotMode() {
   document.title = 'ready';
 }
 function auditMode() {
-  const out = { slides: SLIDES.length, webgl: !!BG, problems: [] };
+  // beats, notes and a plain-text title per slide: the PowerPoint export needs them
+  const out = { slides: SLIDES.length, webgl: !!BG, problems: [],
+    info: SLIDES.map(S => ({ beats: S.beats, notes: Array.from({ length: S.beats }, (_, b) => notesText(S, b)),
+      title: String(S.d.title || S.d.text || S.d.value || S.d.quote || S.type) })) };
   SLIDES.forEach(S => S.warn.forEach(w => out.problems.push({ slide: S.i + 1, problem: w })));
   const pre = document.body.appendChild(h('pre')); pre.id = 'audit'; pre.textContent = JSON.stringify(out);
   document.title = 'ready';

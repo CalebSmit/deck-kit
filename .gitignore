@@ -4,6 +4,7 @@
 /decks/example/shots/
 /decks/example/*.html
 /decks/example/*.pdf
+/decks/example/*.pptx
 __pycache__/
 *.pyc
 .DS_Store

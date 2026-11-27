@@ -1,6 +1,6 @@
 ---
 name: deck
-description: Make a cinematic presentation that moves (particle numbers, 3D towers, charts that draw themselves, shader transitions), in the style of "The Last Boring Slide", from notes, a document or a spreadsheet. Outputs one offline HTML file to present and a PDF to send. Use whenever the user asks for slides, a deck, a presentation, a talk or a "PowerPoint" in this repo.
+description: Make a cinematic presentation that moves (particle numbers, 3D towers, charts that draw themselves, shader transitions), in the style of "The Last Boring Slide", from notes, a document or a spreadsheet. Outputs one offline HTML file to present, a PowerPoint (.pptx) with each step as a click, and a PDF to send. Use whenever the user asks for slides, a deck, a presentation, a talk or a "PowerPoint" in this repo.
 ---
 
 # Make a deck that makes the room sit up
@@ -137,13 +137,19 @@ Fix and rebuild until the whole sheet passes.
 ## 7. Hand it over
 
 ```bash
-python build.py decks/<name>/deck.json --pdf
+python build.py decks/<name>/deck.json --pdf --pptx
 ```
 
 Tell the user, briefly:
 - `deck.html` to present: open in Edge, **F** full screen, **→** advance,
   **P** presenter window (notes, timer, next), **O** overview. Moving the
   mouse over a swarm scatters it; over the towers it turns the camera.
+- `deck.pptx` for anyone who works in PowerPoint: it looks exactly like
+  the HTML, each step is a click (a fade), and the notes are in the
+  speaker notes. The motion between steps is the HTML's alone, and the
+  words are pictures: to change one, edit deck.json and export again.
+  Present from the HTML when you can; the PowerPoint is for rooms and
+  people that need one.
 - `deck.pdf` to send. Email often blocks `.html`; share that through
   OneDrive or Teams instead.
 - Every figure used and where it came from, and anything you calculated.

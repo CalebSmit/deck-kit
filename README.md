@@ -6,7 +6,7 @@ orbits, proportions as dots that light up one by one, type that writes
 itself in, charts that draw, ink and iris transitions over slow shader
 backgrounds. Move the mouse and the particles scatter and the camera turns. Inspired by *The Last Boring Slide*. You (or Claude) write a
 short `deck.json`; one command turns it into a single offline `.html` file
-that plays full screen in Edge or Chrome, plus a PDF to send round.
+that plays full screen in Edge or Chrome, plus a PowerPoint and a PDF to send round.
 
 The engine here is written from scratch; it borrows ideas, not code.
 
@@ -40,6 +40,7 @@ By hand:
 python build.py --new decks/q4-review          # a starter deck.json
 python build.py decks/q4-review/deck.json --check --frames   # build, screenshots (finished and mid-motion), layout audit
 python build.py decks/q4-review/deck.json --pdf     # a PDF to send
+python build.py decks/q4-review/deck.json --pptx    # a PowerPoint: same look, each step a click, notes included
 ```
 
 ## Presenting
@@ -60,6 +61,11 @@ A clicker works (it sends PgDn and PgUp). `deck.html#5` opens at slide 5.
 ## Sharing
 
 - Send the **PDF**. Many email filters block `.html` attachments.
+- Need **PowerPoint**? `--pptx` writes `deck.pptx`: every slide exactly as
+  it looks in the HTML, each step a click that fades in, your notes in the
+  speaker notes. It opens on any meeting-room PC and drops into Teams. The
+  slides are pictures, so edit `deck.json` and export again to change a
+  word; the particles and camera moves play only in the HTML.
 - To let someone play it, share the `.html` through OneDrive, SharePoint or
   Teams; they download it and open it in Edge.
 - Everything under `decks/` stays on your laptop: the folder is git-ignored,
@@ -82,7 +88,8 @@ and in each deck write `"theme": "../firm-theme.json"`.
 | `.claude/skills/deck/SKILL.md` | how Claude makes a deck |
 | `docs/RULES.md` | the design rules (the build enforces the measurable ones) |
 | `docs/SLIDES.md` | every slide type and its fields |
-| `build.py` | check, build, screenshot, PDF; standard library only |
+| `build.py` | check, build, screenshot, PDF, PowerPoint; standard library only |
+| `export_pptx.py` | writes the .pptx (a zip of PowerPoint XML, no packages needed) |
 | `engine/` | the player (`deck.js`), styles, fonts |
 | `decks/example/` | an invented sample using every slide type, showpieces included |
 | `tests/` | `python -m unittest` |

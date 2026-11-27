@@ -103,6 +103,34 @@ class Build(unittest.TestCase):
             p.write_text(json.dumps({"theme": "../firm.json", "slides": [{"type": "end", "notes": "n"}]}), encoding="utf-8")
             self.assertIn("#c8a24a", build.build(p).read_text(encoding="utf-8"))
 
+    def test_pptx_parts_are_well_formed(self):
+        # PowerPoint offers to "repair" a file with one bad part; every part must parse, and
+        # every relationship must point at a part that exists.
+        import base64
+        import posixpath
+        import zipfile
+        import xml.etree.ElementTree as ET
+        import export_pptx
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+        with tempfile.TemporaryDirectory() as d:
+            img = Path(d) / "a.png"
+            img.write_bytes(png)
+            out = export_pptx.write(Path(d) / "t.pptx", [
+                {"images": [img], "notes": ["Say <this> & that"], "title": "One"},
+                {"images": [img, img, img], "notes": ["a", "b", "c"], "title": 'Two "steps"'}])
+            with zipfile.ZipFile(out) as z:
+                parts = {n: z.read(n) for n in z.namelist()}
+            names = set(parts)
+            for n in names:
+                if n.endswith((".xml", ".rels")):
+                    root = ET.fromstring(parts[n])
+                    if n.endswith(".rels"):
+                        base = posixpath.dirname(posixpath.dirname(n))
+                        for r in root:
+                            self.assertIn(posixpath.normpath(posixpath.join(base, r.get("Target"))), names, n)
+            self.assertIn("<a:t>Click 2: </a:t>", parts["ppt/notesSlides/notesSlide2.xml"].decode())
+            self.assertEqual(parts["ppt/slides/slide2.xml"].decode().count('filter="fade"'), 2)
+
     def test_new_writes_a_deck_that_builds(self):
         with tempfile.TemporaryDirectory() as d:
             build.new(Path(d) / "talk")

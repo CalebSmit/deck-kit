@@ -402,14 +402,20 @@ def headless(args: list[str], url: str, timeout: int = 90) -> subprocess.Complet
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
 
 
-def check(html_path: Path, frames: bool = False) -> int:
-    uri = html_path.resolve().as_uri()
-    r = headless(["--window-size=1920,1080", "--virtual-time-budget=6000", "--dump-dom"], uri + "?audit")
+def audit(html_path: Path) -> dict | None:
+    r = headless(["--window-size=1920,1080", "--virtual-time-budget=6000", "--dump-dom"], html_path.resolve().as_uri() + "?audit")
     m = re.search(r'<pre id="audit">(.*?)</pre>', r.stdout, re.S)
     if not m:
         print("audit did not run. Browser said:\n" + (r.stderr[-2000:] or r.stdout[-2000:]))
+        return None
+    return json.loads(html.unescape(m.group(1)))
+
+
+def check(html_path: Path, frames: bool = False) -> int:
+    uri = html_path.resolve().as_uri()
+    rep = audit(html_path)
+    if rep is None:
         return 1
-    rep = json.loads(html.unescape(m.group(1)))
     shots = html_path.resolve().parent / "shots"
     shutil.rmtree(shots, ignore_errors=True)
     shots.mkdir()
@@ -454,6 +460,33 @@ def pdf(html_path: Path) -> Path:
     return out
 
 
+def pptx(html_path: Path, title: str = "Deck") -> Path | None:
+    """A PowerPoint version: each step of each slide rendered, then laid up as click-in fades."""
+    import export_pptx
+    rep = audit(html_path)
+    if rep is None:
+        return None
+    uri, out = html_path.resolve().as_uri(), html_path.resolve().with_suffix(".pptx")
+    with tempfile.TemporaryDirectory(prefix="deck-pptx-") as tmp:
+        jobs = [(i, b) for i, s in enumerate(rep["info"], 1) for b in range(1, s["beats"] + 1)]
+        def shoot(job):   # JPEG, not PNG: a 16-slide deck is a few MB instead of 50
+            i, b = job
+            f = Path(tmp) / f"{i:02d}-{b}.jpeg"
+            headless(["--window-size=1920,1080", "--virtual-time-budget=6000", f"--screenshot={f}"], uri + f"?shot={i}.{b}")
+            return f
+        with cf.ThreadPoolExecutor(max_workers=4) as ex:
+            files = list(ex.map(shoot, jobs))
+        missing = [f.name for f in files if not f.exists()]
+        if missing:
+            print(f"pptx not written: {len(missing)} screenshot(s) failed ({', '.join(missing)})")
+            return None
+        slides = [{"images": [Path(tmp) / f"{i:02d}-{b}.jpeg" for b in range(1, s["beats"] + 1)],
+                   "notes": s["notes"], "title": s["title"], "fade": i > 1} for i, s in enumerate(rep["info"], 1)]
+        export_pptx.write(out, slides, title)
+    print(f"pptx: {out}  ({out.stat().st_size / 1e6:.1f} MB, {len(slides)} slides, {len(jobs) - len(slides)} click steps)")
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("deck", type=Path, help="path to a deck.json (or, with --new, a folder)")
@@ -461,6 +494,7 @@ def main(argv=None) -> int:
     ap.add_argument("--check", action="store_true", help="screenshot every slide and audit the layout")
     ap.add_argument("--frames", action="store_true", help="with --check, also shoot each slide 0.5 s and 1.5 s into its animation")
     ap.add_argument("--pdf", action="store_true", help="also save a PDF")
+    ap.add_argument("--pptx", action="store_true", help="also save a PowerPoint file (each step a click)")
     ap.add_argument("--new", action="store_true", help="start a deck in the given folder")
     ap.add_argument("--validate", action="store_true", help="only check deck.json against the rules")
     a = ap.parse_args(argv)
@@ -481,6 +515,10 @@ def main(argv=None) -> int:
         rc = check(out, a.frames)
     if a.pdf:
         pdf(out)
+    if a.pptx:
+        first = next((s for s in load_deck(a.deck)["slides"] if s.get("type") == "title"), {})
+        if pptx(out, str(first.get("title") or a.deck.parent.name)) is None:
+            rc = 1
     return rc
 
 

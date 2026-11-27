@@ -11,7 +11,8 @@ offline HTML file. To make a deck, use the `deck` skill
   (`docs/RULES.md`), then writes `deck.html`: fonts, styles, player and deck
   data inlined, so it needs no network and no install. `--check` screenshots
   every slide with headless Edge or Chrome and audits the layout; `--pdf`
-  prints one.
+  prints one; `--pptx` renders every step and lays them up as a
+  PowerPoint (`export_pptx.py`), one slide per deck slide, a click per step.
 - `engine/deck.js` is the player. What's on screen is a pure function of
   (slide, step, seconds into the step); never add state that accumulates
   frame to frame, or Back, jumping by URL, print and screenshots stop
