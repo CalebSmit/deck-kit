@@ -11,12 +11,13 @@ body {
   font-feature-settings: 'ss01', 'cv11';
 }
 body.idle { cursor: none; }
-#bg, #fx { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#bg, #fx, #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #bg { z-index: 0; }
+#scene { z-index: 1; pointer-events: none; }
 #fx { z-index: 3; pointer-events: none; }
 #stage {
   position: fixed; left: 0; top: 0; width: 1920px; height: 1080px;
-  transform-origin: 0 0; z-index: 1;
+  transform-origin: 0 0; z-index: 2;
 }
 
 /* ---- tones: every slide is dark, light or accent ------------------------- */
@@ -201,7 +202,18 @@ svg.chart .endv { fill: var(--fg); font-family: var(--display); font-weight: var
 .print #stage { position: static; transform: none; width: 1920px; height: auto; }
 .print .slide { position: relative; display: block; width: 1920px; height: 1080px; overflow: hidden;
                 break-after: page; page-break-after: always; background-size: cover; background-color: var(--bg); }
-.print #bg, .print #fx, .print #hud { display: none; }
+.print #bg, .print #fx, .print #scene, .print #hud { display: none; }
 @page { size: 1920px 1080px; margin: 0; }
 .print .pno { position: absolute; right: 128px; bottom: 50px; font: 500 20px/1 'JetBrains Mono', monospace;
               letter-spacing: .12em; opacity: .5; }
+
+/* ---- spectacle slides ------------------------------------------------------ */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.swarm-label { font-family: var(--display); font-weight: var(--display-weight); font-size: 52px; line-height: 1.15;
+               letter-spacing: var(--display-track); margin: 0 auto; }
+.dots-v { font-size: 250px; line-height: .9; color: var(--ac); white-space: nowrap; }
+.dots-of { font-size: 64px; color: var(--fg); opacity: .6; letter-spacing: 0; margin-left: 18px; }
+.tw-val { position: absolute; transform: translate(-50%, -100%); font-family: var(--display); font-weight: var(--display-weight);
+          font-size: 46px; white-space: nowrap; pointer-events: none; }
+.tw-val.on { color: var(--ac); }
+.tw-lab { position: absolute; transform: translate(-50%, 0); font-size: 25px; white-space: nowrap; opacity: .75; pointer-events: none; }

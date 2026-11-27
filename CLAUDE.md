@@ -15,9 +15,12 @@ offline HTML file. To make a deck, use the `deck` skill
 - `engine/deck.js` is the player. What's on screen is a pure function of
   (slide, step, seconds into the step); never add state that accumulates
   frame to frame, or Back, jumping by URL, print and screenshots stop
-  matching. Two WebGL canvases: `#bg` (backgrounds) behind the 1920x1080
-  stage, `#fx` (grain, vignette, transitions) in front. Without WebGL it
-  falls back to flat colour and still works.
+  matching. Three WebGL canvases: `#bg` (backgrounds) and `#scene`
+  (particles for `swarm` and `dots`, the 3D `tower`) behind the 1920x1080
+  stage, `#fx` (grain, vignette, transitions) in front. The mouse is the
+  one outside input, read each frame, never stored into the picture.
+  Without WebGL the showpieces fall back to `number` and `bars`, and the
+  rest to flat colour; a deck always plays.
 - `engine/fonts/` are open-licence fonts (SIL OFL, `LICENSES.txt`).
 
 ## Rules

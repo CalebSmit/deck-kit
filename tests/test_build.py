@@ -28,7 +28,7 @@ class Rules(unittest.TestCase):
     def test_every_type_is_documented(self):
         doc = (ROOT / "docs" / "SLIDES.md").read_text(encoding="utf-8")
         for t in build.TYPES:
-            self.assertIn(f"## {t}\n", doc, t)
+            self.assertRegex(doc, rf"\n## {t}[ \n]", t)
 
     def test_unknown_type_and_field_are_caught(self):
         self.assertTrue(any("not one of" in e for e in one({"type": "pie", "title": "x"})))
@@ -62,6 +62,14 @@ class Rules(unittest.TestCase):
 
     def test_theme_colours_are_checked(self):
         self.assertTrue(any("colour" in e for e in errs({"theme": {"accent": "green"}, "slides": [{"type": "end"}]})))
+
+    def test_showpieces_are_checked(self):
+        self.assertTrue(any("over 6 characters" in e for e in one({"type": "swarm", "value": "$1,412,387", "label": "x"})))
+        self.assertTrue(any("count must be" in e for e in one({"type": "dots", "count": 120, "total": 100, "label": "x"})))
+        self.assertTrue(any("2 to 7" in e for e in one({"type": "tower", "title": "t", "items": [{"label": "a", "value": 1}] * 8})))
+        two = {"slides": [{"type": "swarm", "value": "1", "label": "x"}, {"type": "swarm", "value": "2", "label": "y"}]}
+        self.assertTrue(any("more than one swarm" in e for e in errs(two)))
+        self.assertTrue(any("both showpieces" in w for w in build.validate(two, ROOT)[1]))
 
     def test_missing_image_is_caught(self):
         self.assertTrue(any("not found" in e for e in one({"type": "image", "src": "nope.png", "alt": "x"})))

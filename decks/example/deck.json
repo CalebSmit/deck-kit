@@ -31,19 +31,19 @@
       "notes": "Every figure in this sample is invented. Replace them with real ones, and give each a source."
     },
     {
-      "type": "number",
+      "type": "swarm",
       "kicker": "Billable utilization",
       "value": "78%",
-      "label": "of available hours were billed in Q3, up from 71% in Q2.",
-      "context": "The target for the year is 75%. Two of three teams are above it.",
+      "label": "of available hours were billed in Q3.",
+      "context": "Up from 71% in Q2. The target for the year is 75%.",
       "source": "Source: time-entry export, 30 September (sample)",
       "notes": [
-        "Lead with the headline number.",
-        "Then the context: it beats the target, and not every team does."
+        "Let the number form. Then say it: seventy-eight percent.",
+        "Then the context: up seven points, and past the target."
       ]
     },
     {
-      "type": "bars",
+      "type": "tower",
       "kicker": "By team",
       "title": "Advisory carried the quarter.",
       "highlight": "Advisory",
@@ -63,11 +63,11 @@
           "value": 64
         }
       ],
-      "callout": "Audit support lost two people in July; the hiring plan is on slide 8.",
+      "callout": "Audit support lost two people in July. The hiring plan is two slides on.",
       "source": "Source: time-entry export (sample)",
       "notes": [
-        "Three teams, one standout.",
-        "Press again to dim the others and explain the gap."
+        "Three teams. One clearly ahead.",
+        "Press again: the others step back, and here is why audit support is low."
       ]
     },
     {
@@ -162,6 +162,19 @@
       "tone": "light"
     },
     {
+      "type": "dots",
+      "kicker": "On-time delivery",
+      "count": 92,
+      "total": 100,
+      "label": "Of every 100 deadlines this quarter, 92 were met.",
+      "context": "All eight misses were in September, during the audit support gap.",
+      "source": "Source: engagement tracker (sample)",
+      "notes": [
+        "Watch them light up. Ninety-two of a hundred.",
+        "And the eight we missed have one cause."
+      ]
+    },
+    {
       "type": "steps",
       "kicker": "Q4 plan",
       "title": "Four moves before year end",
@@ -190,6 +203,39 @@
         "Measure weekly.",
         "And we report back in January."
       ]
+    },
+    {
+      "type": "bars",
+      "kicker": "Where the hours went",
+      "title": "Most of the week is client work.",
+      "highlight": "client work",
+      "suffix": " h",
+      "items": [
+        {
+          "label": "Client work",
+          "value": 1240,
+          "highlight": true
+        },
+        {
+          "label": "Admin",
+          "value": 210
+        },
+        {
+          "label": "Business development",
+          "value": 150
+        },
+        {
+          "label": "Training",
+          "value": 96
+        }
+      ],
+      "callout": "Admin is down 40 hours on Q2, mostly from the templates.",
+      "source": "Source: time-entry export, hours per week across the firm (sample)",
+      "notes": [
+        "Where a week of the firm's time goes.",
+        "Press again: admin is shrinking."
+      ],
+      "layout": "rows"
     },
     {
       "type": "grid",

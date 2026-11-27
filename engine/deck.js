@@ -180,9 +180,11 @@ function runFits(S) {
 
 /* ---------- slide types ---------- */
 const DEFAULT_TRANSITION = { title: 'ink', section: 'split', statement: 'ink', number: 'iris', bars: 'wipe', line: 'wipe',
-  compare: 'blinds', steps: 'wipe', list: 'wipe', grid: 'wipe', table: 'wipe', quote: 'fade', image: 'fade', end: 'ink', boring: 'cut' };
+  compare: 'blinds', steps: 'wipe', list: 'wipe', grid: 'wipe', table: 'wipe', quote: 'fade', image: 'fade', end: 'ink', boring: 'cut',
+  swarm: 'iris', dots: 'wipe', tower: 'ink' };
 const DEFAULT_BG = { title: 'aurora', section: 'grid', statement: 'contour', number: 'halftone', bars: 'plain', line: 'plain',
-  compare: 'plain', steps: 'field', list: 'plain', grid: 'plain', table: 'plain', quote: 'rays', image: 'plain', end: 'aurora', boring: 'none' };
+  compare: 'plain', steps: 'field', list: 'plain', grid: 'plain', table: 'plain', quote: 'rays', image: 'plain', end: 'aurora', boring: 'none',
+  swarm: 'plain', dots: 'plain', tower: 'plain' };
 
 function kickerEl(S, pad, d, b = 0) {
   if (!d.kicker) return;
@@ -516,6 +518,311 @@ const TYPES = {
   },
 };
 
+/* ---------- scenes: particles and 3D, on their own canvas (#scene) ----------
+   Drawn between the background and the stage. Like everything else, a scene
+   frame is a function of (step, seconds into it) plus the slide's clock for
+   slow ambient motion, so print and screenshots get the finished picture. */
+const SC = { gl: null, pts: null, mesh: null, maxPt: 64, used: false };
+let VIEW = { s: 1, ox: 0, oy: 0, W: W0, H: H0, dpr: 1 };
+const MOUSE = { x: -1e4, y: -1e4, on: 0 };   // in stage px
+
+const PTS_VERT = `attribute vec2 aFrom, aTo; attribute float aSeed, aLit;
+uniform float uP, uT, uLit, uSwirl, uSize, uScale, uDpr, uMaxPt; uniform vec2 uOff, uRes, uCenter, uM;
+varying float vLit, vSeed, vK;
+void main(){
+  float k = clamp(uP*1.55 - aSeed*.55, 0., 1.); k = k*k*(3. - 2.*k);
+  vec2 f = aFrom - uCenter; float a = uT*(.16 + aSeed*.22)*uSwirl;
+  f = mat2(cos(a), sin(a), -sin(a), cos(a))*f + uCenter;
+  vec2 to = aTo + vec2(sin(uT*1.3 + aSeed*40.), cos(uT*1.1 + aSeed*31.))*1.6*uSwirl;
+  vec2 d = to - f;
+  vec2 p = mix(f, to, k) + vec2(-d.y, d.x)*sin(k*3.14159)*.22*(aSeed - .5);
+  vec2 dm = p - uM; float r = length(dm);                       // the cursor pushes particles aside
+  p += uSwirl*normalize(dm + 1e-4)*max(0., 150. - r)*.55*k;
+  vec2 w = (p*uScale + uOff)*uDpr;
+  gl_Position = vec4(w.x/uRes.x*2. - 1., 1. - w.y/uRes.y*2., 0., 1.);
+  gl_PointSize = min(uMaxPt, uSize*uScale*uDpr*(1. + (1. - k)*.6*uSwirl));
+  vLit = clamp((uLit - aLit)*40., 0., 1.); vSeed = aSeed; vK = k;
+}`;
+const PTS_FRAG = `precision highp float; varying float vLit, vSeed, vK;
+uniform vec3 uC1, uC2, uC3; uniform float uA1, uSwirl;
+void main(){
+  float d = length(gl_PointCoord - .5);
+  float a = smoothstep(.5, .32, d);
+  vec3 c = uSwirl > .5 ? mix(uC2, uC3, step(.78, vSeed)) : mix(uC1, uC2, vLit);
+  float al = uSwirl > .5 ? a*(.55 + .45*vK) : a*mix(uA1, 1., vLit);
+  gl_FragColor = vec4(c*al, al);
+}`;
+const MESH_VERT = `attribute vec3 aPos, aNor, aCol; attribute vec2 aUV; attribute float aWin;
+uniform mat4 uVP; varying vec3 vN, vC, vW; varying vec2 vUV; varying float vWin;
+void main(){ vN = aNor; vC = aCol; vW = aPos; vUV = aUV; vWin = aWin; gl_Position = uVP*vec4(aPos, 1.); }`;
+const MESH_FRAG = `precision highp float; varying vec3 vN, vC, vW; varying vec2 vUV; varying float vWin;
+uniform vec3 uBg, uEye; uniform float uT, uLine;
+float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+void main(){
+  if (uLine > .5) {                                     // grid and outlines: vWin is the alpha
+    float fade = 1. - smoothstep(6., 15., length(vW.xz));
+    float a = vWin*fade; gl_FragColor = vec4(vC*a, a); return; }
+  vec3 L = normalize(vec3(-.45, .85, .55));
+  vec3 c = vC*(.36 + .64*max(dot(normalize(vN), L), 0.));
+  if (vWin > .5) {                                      // lit windows, a few changing slowly
+    vec2 g = vUV*vec2(3.2, 4.2); vec2 cell = floor(g), f = fract(g);
+    float inside = step(.2, f.x)*step(f.x, .8)*step(.28, f.y)*step(f.y, .72);
+    float on = step(.45, hash(cell + floor(uT*.12 + hash(cell)*9.)));
+    vec3 wc = mix(vC*1.5, vec3(1.), .3);
+    c = mix(c, wc, inside*on*.6); c *= 1. - inside*(1. - on)*.25; }
+  float fog = clamp(length(vW - uEye)/42., 0., 1.);
+  c = mix(c, uBg, fog*fog*.55);
+  gl_FragColor = vec4(c, 1.);
+}`;
+
+function compile(gl, vs, fs) {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s)); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(pr));
+  const A = {}, U = {};
+  for (let i = 0; i < gl.getProgramParameter(pr, gl.ACTIVE_ATTRIBUTES); i++) { const a = gl.getActiveAttrib(pr, i); A[a.name] = gl.getAttribLocation(pr, a.name); }
+  for (let i = 0; i < gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(pr, i); U[u.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(pr, u.name); }
+  return { pr, A, U };
+}
+function initScene() {
+  try {
+    const gl = document.getElementById('scene').getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: STILL });
+    if (!gl) return;
+    SC.gl = gl; SC.pts = compile(gl, PTS_VERT, PTS_FRAG); SC.mesh = compile(gl, MESH_VERT, MESH_FRAG);
+    SC.maxPt = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 64;
+    SC.buf = gl.createBuffer();
+  } catch (e) { console.warn(e); SC.gl = null; }
+}
+function sceneBegin(w, hh) {
+  const gl = SC.gl, c = gl.canvas;
+  if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
+  gl.viewport(0, 0, w, hh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+  SC.used = true;
+}
+function sceneClear() { if (!SC.gl || !SC.used) return; const gl = SC.gl; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); SC.used = false; }
+function attribs(gl, A, layout, stride) {
+  let off = 0;
+  for (const [name, n] of layout) { const loc = A[name];
+    if (loc != null && loc >= 0) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, stride * 4, off * 4); }
+    off += n; }
+}
+
+/* Particles: a Float32Array of [fromX, fromY, toX, toY, seed, litOrder] in stage px. */
+function drawPoints(P, o, view) {
+  const gl = SC.gl, { pr, A, U } = SC.pts;
+  gl.useProgram(pr);
+  if (!P.buf) { P.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, P.buf); gl.bufferData(gl.ARRAY_BUFFER, P.data, gl.STATIC_DRAW); }
+  else gl.bindBuffer(gl.ARRAY_BUFFER, P.buf);
+  attribs(gl, A, [['aFrom', 2], ['aTo', 2], ['aSeed', 1], ['aLit', 1]], 6);
+  gl.uniform1f(U.uP, o.p); gl.uniform1f(U.uT, o.t); gl.uniform1f(U.uLit, o.lit); gl.uniform1f(U.uSwirl, o.swirl);
+  gl.uniform1f(U.uSize, o.size); gl.uniform1f(U.uScale, view.s); gl.uniform1f(U.uDpr, view.dpr); gl.uniform1f(U.uMaxPt, SC.maxPt);
+  gl.uniform2f(U.uOff, view.ox, view.oy); gl.uniform2f(U.uRes, gl.canvas.width, gl.canvas.height);
+  gl.uniform2f(U.uCenter, 960, 500); gl.uniform2f(U.uM, MOUSE.x, MOUSE.y);
+  gl.uniform3fv(U.uC1, hex2rgb(o.c1)); gl.uniform3fv(U.uC2, hex2rgb(o.c2)); gl.uniform3fv(U.uC3, hex2rgb(o.c3 || o.c2));
+  gl.uniform1f(U.uA1, o.a1 ?? 1);
+  gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArrays(gl.POINTS, 0, P.n);
+}
+/* The headline figure, drawn once to an offscreen canvas and sampled for particle targets. */
+function textTargets(text, n, r) {
+  const c = document.createElement('canvas'); c.width = W0; c.height = H0;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  let size = 470;
+  const font = s => `${DISPLAY[1]} ${s}px ${DISPLAY[0]}`;
+  x.font = font(size);
+  while (x.measureText(text).width > 1560 && size > 120) { size -= 10; x.font = font(size); }
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(text, 960, 480);
+  const img = x.getImageData(0, 0, W0, H0).data, pts = [];
+  for (let y = 0; y < H0; y += 3) for (let xx = 0; xx < W0; xx += 3) if (img[(y * W0 + xx) * 4 + 3] > 150) pts.push(xx, y);
+  const out = [];
+  const m = pts.length / 2 || 1;
+  for (let i = 0; i < n; i++) { const j = Math.floor(r() * m); out.push(pts[j * 2] + (r() - .5) * 2.4, pts[j * 2 + 1] + (r() - .5) * 2.4); }
+  return { pts: out, size };
+}
+
+/* 3D: column-major matrices, just enough for a camera. */
+const M4 = {
+  persp(fy, asp, n, f) { const t = 1 / Math.tan(fy / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; },
+  look(e, c, u) {
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const z = nrm(sub(e, c)), x = nrm(cross(u, z)), y = cross(z, x);
+    return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1];
+  },
+  mul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; },
+  shift(x, y) { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, 0, 1]; },
+  project(m, p) { const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+    w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [x / w, y / w]; },
+};
+/* clip space -> stage px, so DOM labels sit on 3D points */
+function clipToStage(c, view) { return [((c[0] * .5 + .5) * view.W - view.ox) / view.s, ((.5 - c[1] * .5) * view.H - view.oy) / view.s]; }
+
+function drawTowers(o, view) {
+  const gl = SC.gl, { pr, A, U } = SC.mesh;
+  gl.useProgram(pr);
+  const n = o.h.length, w = 1.3, gap = .75, tot = n * w + (n - 1) * gap;
+  const V = [], L = [];
+  const quad = (p, nor, col, uvs, win) => { for (const i of [0, 1, 2, 0, 2, 3]) V.push(...p[i], ...nor, ...col, ...uvs[i], win); };
+  const xs = [];
+  for (let i = 0; i < n; i++) {
+    const x0 = -tot / 2 + i * (w + gap), x1 = x0 + w, z0 = -w / 2, z1 = w / 2, hh = Math.max(.002, o.h[i]), col = o.col[i];
+    xs.push((x0 + x1) / 2);
+    const u0 = i * 7.3;
+    quad([[x0, 0, z1], [x1, 0, z1], [x1, hh, z1], [x0, hh, z1]], [0, 0, 1], col, [[u0, 0], [u0 + w, 0], [u0 + w, hh], [u0, hh]], 1);
+    quad([[x1, 0, z0], [x0, 0, z0], [x0, hh, z0], [x1, hh, z0]], [0, 0, -1], col, [[u0, 0], [u0 + w, 0], [u0 + w, hh], [u0, hh]], 1);
+    quad([[x0, 0, z0], [x0, 0, z1], [x0, hh, z1], [x0, hh, z0]], [-1, 0, 0], col, [[u0 + 3, 0], [u0 + 4, 0], [u0 + 4, hh], [u0 + 3, hh]], 1);
+    quad([[x1, 0, z1], [x1, 0, z0], [x1, hh, z0], [x1, hh, z1]], [1, 0, 0], col, [[u0 + 5, 0], [u0 + 6, 0], [u0 + 6, hh], [u0 + 5, hh]], 1);
+    quad([[x0, hh, z1], [x1, hh, z1], [x1, hh, z0], [x0, hh, z0]], [0, 1, 0], col.map(v => Math.min(1, v * 1.15)), [[0, 0], [1, 0], [1, 1], [0, 1]], 0);
+    const ec = o.edge[i], ea = o.edgeA[i];   // outlines at the corners and the roof
+    for (const [a, b] of [[[x0, 0, z1], [x0, hh, z1]], [[x1, 0, z1], [x1, hh, z1]], [[x1, 0, z0], [x1, hh, z0]], [[x0, 0, z0], [x0, hh, z0]],
+      [[x0, hh, z1], [x1, hh, z1]], [[x1, hh, z1], [x1, hh, z0]], [[x1, hh, z0], [x0, hh, z0]], [[x0, hh, z0], [x0, hh, z1]]])
+      L.push(...a, 0, 1, 0, ...ec, 0, 0, ea, ...b, 0, 1, 0, ...ec, 0, 0, ea);
+  }
+  for (let g = -14; g <= 14; g++) {   // the ground grid
+    L.push(g, 0, -14, 0, 1, 0, ...o.grid, 0, 0, .14, g, 0, 14, 0, 1, 0, ...o.grid, 0, 0, .14);
+    L.push(-14, 0, g, 0, 1, 0, ...o.grid, 0, 0, .14, 14, 0, g, 0, 1, 0, ...o.grid, 0, 0, .14);
+  }
+  const W = gl.canvas.width, H = gl.canvas.height, asp = W / H;
+  const top = Math.max(...o.hmax);
+  const tgt = [0, top * .42, 0];
+  const ang = o.ang, el = .3, R = o.R;
+  const eye = [tgt[0] + R * Math.cos(el) * Math.sin(ang), tgt[1] + R * Math.sin(el), tgt[2] + R * Math.cos(el) * Math.cos(ang)];
+  // fit the whole row in view whatever the window's shape, then nudge it below the title
+  const fov = 2 * Math.atan(Math.max(.29, (tot * .56) / (R * Math.max(.9, asp))));
+  const VP = M4.mul(M4.shift(-.02, -.22), M4.mul(M4.persp(fov, asp, .1, 100), M4.look(eye, tgt, [0, 1, 0])));
+  gl.uniformMatrix4fv(U.uVP, false, new Float32Array(VP));
+  gl.uniform3fv(U.uBg, hex2rgb(o.bg)); gl.uniform3fv(U.uEye, eye); gl.uniform1f(U.uT, o.t);
+  gl.bindBuffer(gl.ARRAY_BUFFER, SC.buf);
+  const lay = [['aPos', 3], ['aNor', 3], ['aCol', 3], ['aUV', 2], ['aWin', 1]];
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  // grid and outlines first with depth writes off, so the towers cover the grid behind them
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1f(U.uLine, 1);
+  const gridN = 29 * 4;
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(L.slice(L.length - gridN * 12)), gl.DYNAMIC_DRAW);
+  attribs(gl, A, lay, 12); gl.depthMask(false); gl.drawArrays(gl.LINES, 0, gridN); gl.depthMask(true);
+  gl.uniform1f(U.uLine, 0); gl.disable(gl.BLEND);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.DYNAMIC_DRAW);
+  attribs(gl, A, lay, 12); gl.drawArrays(gl.TRIANGLES, 0, V.length / 12);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.uniform1f(U.uLine, 1); gl.enable(gl.BLEND);
+  const edges = L.length / 12 - gridN;
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(L.slice(0, edges * 12)), gl.DYNAMIC_DRAW);
+  attribs(gl, A, lay, 12); gl.drawArrays(gl.LINES, 0, edges);
+  gl.disable(gl.DEPTH_TEST);
+  return { VP, xs };
+}
+
+const fgOf = tone => ({ dark: TH.paper, light: TH.ink, accent: TH.ink, boring: '#000' }[tone]);
+const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
+function absText(root, cls, text, top) {
+  const e = root.appendChild(h('div', cls, text));
+  Object.assign(e.style, { position: 'absolute', left: '128px', right: '128px', top: top + 'px', textAlign: 'center', margin: '0 auto' });
+  return e;
+}
+
+/* Spectacle slides. Without WebGL each falls back to its plain cousin
+   (swarm -> number, dots -> number, tower -> bars), so a deck never breaks. */
+Object.assign(TYPES, {
+  swarm(S, d, root) {
+    if (!SC.gl) return TYPES.number(S, d, root);
+    const tone = S.tone;
+    if (d.kicker) { const k = absText(root, 'kicker', d.kicker, 150); anim(S, k, { k: 'rise', d: .1, u: .7, dy: 20 }); }
+    root.appendChild(h('div', 'sr', d.value));
+    const lab = absText(root, 'swarm-label', d.label, 780); lab.style.maxWidth = '1400px';
+    anim(S, lab, { k: 'rise', d: 2.5, u: .9 });
+    if (d.context) { const c = absText(root, 'body muted', d.context, 900); c.style.maxWidth = '1200px'; c.style.fontSize = '32px';
+      anim(S, c, { k: 'rise', b: 1, d: .05 }); S.beats = 2; }
+    const r = rng(11), N = 5600, T = textTargets(String(d.value), N, r), data = new Float32Array(N * 6);
+    for (let i = 0; i < N; i++) {
+      const a = r() * Math.PI * 2, rad = 240 + Math.pow(r(), .55) * 1200;
+      data.set([960 + Math.cos(a) * rad, 500 + Math.sin(a) * rad * .5, T.pts[i * 2], T.pts[i * 2 + 1], r(), 9], i * 6);
+    }
+    const P = { data, n: N }, tc = toneColors(tone);
+    S.scene = { draw(view, look) {
+      drawPoints(P, { p: clamp((look(0) - .4) / 2.4), t: S.clock, lit: 0, swirl: 1, size: 4.4, c1: tc[1], c2: tc[1], c3: tc[2] }, view);
+    } };
+    sourceEl(S, root, d);
+  },
+
+  dots(S, d, root) {
+    const total = d.total || 100, count = d.count;
+    if (!SC.gl) return TYPES.number(S, { value: `${count}/${total}`, label: d.label, kicker: d.kicker, context: d.context, source: d.source }, root);
+    const pad = root.appendChild(h('div', 'pad mid')); pad.style.right = '1000px';
+    kickerEl(S, pad, d);
+    const v = pad.appendChild(h('div', 'display dots-v'));
+    const num = v.appendChild(h('span', null, String(count)));
+    const of = v.appendChild(h('span', 'dots-of', ` in ${total}`));
+    const r1 = anim(S, num, { k: 'count', d: 1.6, u: 1.6, e: 'lin' }); r1.num = parseNum(String(count)); r1.text = String(count);
+    anim(S, of, { k: 'fade', d: 1.6, u: .8 });
+    const l = pad.appendChild(h('p', 'body', d.label)); l.style.fontSize = '42px'; l.style.marginTop = '30px';
+    l.style.fontFamily = 'var(--display)'; l.style.fontWeight = 'var(--display-weight)'; l.style.lineHeight = '1.15';
+    anim(S, l, { k: 'rise', d: .4, u: .9 });
+    if (d.context) { const c = pad.appendChild(h('p', 'body muted', d.context)); c.style.marginTop = '28px'; c.style.fontSize = '30px';
+      anim(S, c, { k: 'rise', b: 1, d: .05 }); S.beats = 2; }
+    const X0 = 1010, X1 = 1792, Y0 = 150, Y1 = 930, rw = X1 - X0, rh = Y1 - Y0;
+    const cols = Math.max(1, Math.round(Math.sqrt(total * rw / rh))), rows = Math.ceil(total / cols);
+    const sp = Math.min(rw / cols, rh / rows), gx = X0 + (rw - sp * cols) / 2, gy = Y0 + (rh - sp * rows) / 2;
+    const r = rng(5), data = new Float32Array(total * 6);
+    for (let i = 0; i < total; i++) {
+      const cx = i % cols, cy = Math.floor(i / cols), tx = gx + (cx + .5) * sp, ty = gy + (cy + .5) * sp;
+      data.set([tx + 420 + r() * 600, ty + (r() - .5) * 700, tx, ty, ((cx + cy) / (cols + rows)) * .8 + r() * .2, i < count ? i / total : 9], i * 6);
+    }
+    const P = { data, n: total }, tone = S.tone;
+    S.scene = { draw(view, look) {
+      const t = look(0), lp = clamp((t - 1.6) / 1.6);
+      drawPoints(P, { p: clamp((t - .15) / 1.7), t: S.clock, lit: lp > 0 ? lp * count / total + .012 : -1, swirl: 0,
+        size: sp * .64, c1: fgOf(tone), c2: toneColors(tone)[1], a1: tone === 'dark' ? .2 : .26 }, view);
+    } };
+    sourceEl(S, root, d);
+  },
+
+  tower(S, d, root) {
+    if (!SC.gl) return TYPES.bars(S, d, root);
+    const pad = root.appendChild(h('div', 'pad'));
+    kickerEl(S, pad, d);
+    titleEl(S, pad, d.title, { hl: d.highlight });
+    const items = d.items || [], max = Math.max(...items.map(i => +i.value)) || 1, anyHl = items.some(i => i.highlight);
+    const fmt = v => (d.prefix || '') + v + (d.suffix || '');
+    const labs = items.map(it => {
+      const v = root.appendChild(h('div', 'tw-val', fmt(it.value))), l = root.appendChild(h('div', 'tw-lab', it.label));
+      return { v, l, num: parseNum(fmt(it.value)) };
+    });
+    if (d.callout) { const c = root.appendChild(h('div', 'callout', d.callout)); c.style.right = '128px'; c.style.top = '300px';
+      anim(S, c, { k: 'rise', b: 1, d: .2 }); S.beats = 2; }
+    const HM = 5.4;
+    S.scene = { draw(view, look) {
+      const t = look(0), dim = d.callout ? EASE.out3(clamp(look(1) / .7)) : 0;
+      const tc = toneColors(S.tone), bg = hex2rgb(tc[0]), ac = hex2rgb(tc[1]), fg = hex2rgb(fgOf(S.tone));
+      const ks = items.map((_, i) => EASE.io3(clamp((t - .35 - i * .14) / 1.5)));
+      const hl = it => it.highlight || !anyHl;
+      const res = drawTowers({
+        h: items.map((it, i) => HM * it.value / max * ks[i]), hmax: [HM], t: S.clock, bg: tc[0], grid: fg,
+        col: items.map(it => hl(it) ? ac : mix3(mix3(bg, fg, .2), bg, dim * .5)),
+        edge: items.map(it => hl(it) ? mix3(ac, [1, 1, 1], .35) : fg),
+        edgeA: items.map(it => hl(it) ? .9 : .2 * (1 - dim * .6)),
+        ang: -.6 + Math.sin(S.clock * .07) * .12 + (MOUSE.on ? (MOUSE.x / W0 - .5) * .3 : 0),
+        R: lerp(24, 19, EASE.out3(clamp(t / 3.4))),
+      }, view);
+      items.forEach((it, i) => {
+        const hh = HM * it.value / max * ks[i], L2 = labs[i];
+        const [vx, vy] = clipToStage(M4.project(res.VP, [res.xs[i], hh + .3, 0]), view);
+        const [lx, ly] = clipToStage(M4.project(res.VP, [res.xs[i], 0, 2.6]), view);
+        Object.assign(L2.v.style, { left: vx + 'px', top: vy + 'px', opacity: clamp(ks[i] * 3) * (hl(it) ? 1 : 1 - dim * .55) });
+        Object.assign(L2.l.style, { left: lx + "px", top: Math.min(ly, 990) + "px", opacity: clamp(t / .6) * (hl(it) ? 1 : 1 - dim * .4) });
+        L2.v.textContent = ks[i] >= 1 || !L2.num ? fmt(it.value) : fmtNum(L2.num, L2.num.n * ks[i]);
+        L2.v.classList.toggle('on', !!hl(it) && anyHl);
+      });
+    } };
+    sourceEl(S, root, d);
+  },
+});
+
 /* ---------- build every slide ---------- */
 const stage = document.getElementById('stage');
 const SLIDES = [];
@@ -549,7 +856,7 @@ function buildSlides() {
 /* Anything drawn outside the 1920x1080 box, or within 40px of its edge, is a layout fault. */
 function audit(S) {
   const sb = stage.getBoundingClientRect(), sc = sb.width / W0;
-  S.root.querySelectorAll('h1,h2,p,li,div.v,div.val,div.lab,.callout,.kicker,blockquote,.by,.source,h4,text').forEach(el => {
+  S.root.querySelectorAll('h1,h2,p,li,div.v,div.val,div.lab,.callout,.kicker,blockquote,.by,.source,h4,text,.swarm-label,.dots-v').forEach(el => {
     const b = el.getBoundingClientRect();
     if (!b.width || !b.height) return;
     const x0 = (b.left - sb.left) / sc, x1 = (b.right - sb.left) / sc, y0 = (b.top - sb.top) / sc, y1 = (b.bottom - sb.top) / sc;
@@ -566,11 +873,12 @@ float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
 float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*noise(p); p = p*2.03 + 17.1; a *= .5; } return v; }`;
 const VERT = `attribute vec2 a; varying vec2 v; void main(){ v = a*.5+.5; gl_Position = vec4(a, 0., 1.); }`;
 const BG_FRAG = `precision highp float; varying vec2 v; uniform vec2 R; uniform float T, L; uniform int K;
-uniform vec3 C0, C1, C2; ${GLSL_NOISE}
+uniform vec3 C0, C1, C2; uniform vec2 M; ${GLSL_NOISE}
 void main(){
   vec2 uv = v, p = vec2(uv.x*R.x/R.y, uv.y);
   vec3 c = C0; float glow = 1. - length(uv - vec2(.25, .85))*.9;
   c = mix(c, mix(C0, C1, .5), clamp(glow, 0., 1.)*.06);
+  c = mix(c, C1, .055*exp(-length((uv - M)*vec2(R.x/R.y, 1.))*3.2));   // a soft light follows the cursor
   if (K == 1) {                                   // aurora: slow light over the page
     float n1 = fbm(p*1.3 + vec2(T*.025, -T*.018));
     float n2 = fbm(p*2.1 + vec2(-T*.02, T*.012) + n1*1.7);
@@ -672,6 +980,7 @@ function drawBg(S, t, w, hh) {
   BG.size(w, hh);
   gl.uniform2f(U.R, w, hh); gl.uniform1f(U.T, t); gl.uniform1i(U.K, BG_KIND[S.bg] ?? 0);
   gl.uniform1f(U.L, c[3]);
+  if (U.M) gl.uniform2f(U.M, MOUSE.on ? (MOUSE.x * VIEW.s + VIEW.ox) / VIEW.W : -9, MOUSE.on ? 1 - (MOUSE.y * VIEW.s + VIEW.oy) / VIEW.H : -9);
   gl.uniform3fv(U.C0, hex2rgb(c[0])); gl.uniform3fv(U.C1, hex2rgb(c[1])); gl.uniform3fv(U.C2, hex2rgb(c[2]));
   BG.draw();
 }
@@ -686,6 +995,19 @@ function drawFx(t, q, kind, cover, rim, tone, w, hh) {
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   FX.draw();
+}
+function drawScene(S, look, view = VIEW) {
+  if (!S.scene || !SC.gl) { sceneClear(); return; }
+  sceneBegin(Math.round(view.W * view.dpr), Math.round(view.H * view.dpr));
+  S.scene.draw(view, look);
+}
+/* A still of a slide: its scene (if any) over its background, as CSS background layers. */
+function stillLayers(S, w = 1920, hh = 1080) {
+  const bg = bgStill(S, w, hh);
+  if (!S.scene || !SC.gl) return bg ? `url(${bg})` : '';
+  drawScene(S, () => 1e9, { s: w / W0, ox: 0, oy: 0, W: w, H: hh, dpr: 1 });
+  const sc = SC.gl.canvas.toDataURL('image/png');
+  return `url(${sc}), url(${bg})`;
 }
 /* A still of a slide's background, for print and the overview. */
 function bgStill(S, w = 1920, hh = 1080) {
@@ -739,7 +1061,8 @@ function finishTransition() { if (!st.tr) return; if (!st.tr.swapped) swap(); st
 
 function layout() {
   const W = innerWidth, H = innerHeight, s = Math.min(W / W0, H / H0);
-  stage.style.transform = `translate(${(W - W0 * s) / 2}px, ${(H - H0 * s) / 2}px) scale(${s})`;
+  VIEW = { s, ox: (W - W0 * s) / 2, oy: (H - H0 * s) / 2, W, H, dpr: Math.min(devicePixelRatio || 1, 2) };
+  stage.style.transform = `translate(${VIEW.ox}px, ${VIEW.oy}px) scale(${s})`;
 }
 function frame() {
   const t = now(), S0 = cur();
@@ -761,6 +1084,7 @@ function frame() {
   if (st.auto && !st.tr && t - st.t0 > S.beatEnd[st.beat] + (S.d.hold ?? 2.6)) next();
   const dpr = Math.min(devicePixelRatio || 1, 2);
   drawBg(S, S.clock, Math.round(W * dpr * .55), Math.round(H * dpr * .55));
+  drawScene(S, look);
   drawFx(t, q, kind, cover, rim, S.tone, Math.round(W * dpr * .75), Math.round(H * dpr * .75));
   if (notesWin && !notesWin.closed) notesTick();
   requestAnimationFrame(frame);
@@ -809,15 +1133,15 @@ function overview(on) {
   const g = o.appendChild(h('div', 'gridv'));
   SLIDES.forEach((S, i) => {
     const th = g.appendChild(h('div', 'th' + (i === st.i ? ' cur' : '')));
-    th.style.backgroundImage = `url(${bgStill(S, 640, 360)})`;
-    const look = () => 1e9;
-    for (const r of S.anims) apply(r, 1e9, S, look);
+    for (const r of S.anims) apply(r, 1e9, S, () => 1e9);
+    th.style.backgroundImage = stillLayers(S, 960, 540);
     const c = S.root.cloneNode(true); c.classList.add('on'); c.style.background = 'transparent';
     th.appendChild(c);
     th.appendChild(h('i', null, String(i + 1)));
     requestAnimationFrame(() => { c.style.transform = `scale(${th.clientWidth / W0})`; });
     th.onclick = () => { overview(false); go(i, -1, 0); };
   });
+  layout();   // stills drew labels for a 16:9 still; put the live ones back
 }
 const HELP = [['→  Space  PgDn  click', 'next'], ['←  PgUp  Backspace', 'back'], ['Home / End', 'first / last slide'],
   ['F', 'full screen'], ['P', 'presenter window (notes, timer, next)'], ['N', 'notes along the bottom'], ['O', 'overview of every slide'],
@@ -861,6 +1185,8 @@ function chrome() {
   addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
   addEventListener('touchend', e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null;
     if (Math.abs(dx) > 50) { dx < 0 ? next() : prev(); } }, { passive: true });
+  addEventListener('mousemove', e => { MOUSE.x = (e.clientX - VIEW.ox) / VIEW.s; MOUSE.y = (e.clientY - VIEW.oy) / VIEW.s; MOUSE.on = 1; });
+  document.addEventListener('mouseleave', () => { MOUSE.on = 0; MOUSE.x = MOUSE.y = -1e4; });
   let idle; addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idle);
     idle = setTimeout(() => document.body.classList.add('idle'), 2200); });
   addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
@@ -871,9 +1197,9 @@ function printMode() {
   document.documentElement.classList.add('print');
   stage.style.transform = 'none';   // on paper the stage is its true 1920x1080, not scaled to a window
   SLIDES.forEach((S, i) => {
-    S.root.style.backgroundImage = `url(${bgStill(S)})`;
     S.root.classList.add('on');
     for (const r of S.anims) apply(r, 1e9, S, () => 1e9);
+    S.root.style.backgroundImage = stillLayers(S);
     if (S.tone !== 'boring') { const n = S.root.appendChild(h('div', 'pno', `${String(i + 1).padStart(2, '0')} / ${String(SLIDES.length).padStart(2, '0')}`)); n.style.color = 'var(--fg)'; }
   });
   if (SLIDES[0] && SLIDES[0].type === 'boring') {   // on paper the opener is just its first, untouched state
@@ -886,10 +1212,13 @@ function shotMode() {
   const i = clamp(+m[1] - 1, 0, SLIDES.length - 1), S = SLIDES[i];
   const b = m[2] ? clamp(+m[2] - 1, 0, S.beats - 1) : S.beats - 1;
   st.i = i; st.beat = b; show(i); layout();
-  const look = x => (x <= b ? 1e9 : -1e9);
+  const at = Q.get('at');   // ?shot=4&at=0.8: that step, 0.8 s in (for checking motion)
+  const look = x => (x < b ? 1e9 : x > b ? -1e9 : at != null ? +at : 1e9);
+  S.clock = at != null ? +at : 6;
   if (S.type === 'boring' && !m[2]) for (const r of S.anims) apply(r, -1e9, S, () => -1e9);
   else for (const r of S.anims) apply(r, look(r.b), S, look);
-  drawBg(S, 6, innerWidth, innerHeight);
+  drawBg(S, S.clock, innerWidth, innerHeight);
+  drawScene(S, look);
   document.title = 'ready';
 }
 function auditMode() {
@@ -905,7 +1234,7 @@ async function start() {
     const stg = h('div'); stg.id = 'hud'; stage.appendChild(stg);
     await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))]);
     await Promise.all(['Inter', 'Newsreader', 'Space Grotesk', 'JetBrains Mono'].map(f => document.fonts.load(`40px '${f}'`).catch(() => 0)));
-    initGL(); layout();
+    initGL(); initScene(); layout();
     buildSlides();
     if (MODE === 'print') return printMode();
     if (MODE === 'shot') return shotMode();

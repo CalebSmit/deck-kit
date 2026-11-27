@@ -71,6 +71,23 @@ full-bleed with a slow push-in; or `contain`, framed), `source`.
 ## end
 `title` (default "Questions?"), `kicker`, `highlight`, `sub`, `contact`.
 
+## swarm (showpiece)
+The headline number, formed by thousands of particles that swirl in from a slow galaxy. The cursor scatters
+them. `value`* (6 characters at most: `"78%"`, `"$1.4M"`), `label`* (14 words), `kicker`, `context` (a
+second step), `source`. One per deck.
+
+## dots (showpiece)
+A proportion made physical: `total` dots fly in, then `count` of them light up in order while the number
+counts. `count`* (whole number), `label`*, `total` (10 to 400; default 100), `kicker`, `context` (a second
+step), `source`.
+
+## tower (showpiece)
+A comparison as a lit 3D skyline that rises, with the camera slowly orbiting (and following the mouse).
+`title`*, `items`* (2 to 7 of `{"label" (16 characters), "value", "highlight": true}`), `prefix`/`suffix`,
+`callout` (a second step that dims the others), `kicker`, `highlight`, `source`.
+
+Without WebGL, `swarm` and `dots` fall back to `number` and `tower` to `bars`, so a deck always plays.
+
 ## Theme
 ```json
 "theme": {"ink": "#0c0e11", "paper": "#f2eee6", "accent": "#3fe0ad", "accent2": "#7aa7ff", "display": "serif"}

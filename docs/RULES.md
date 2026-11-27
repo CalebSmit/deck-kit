@@ -51,6 +51,9 @@ something. `build.py` enforces the rules it can measure; the rest are here.
   section), `blinds` (before and after), `pixel` (data, sparingly),
   `fade` (a quiet beat), `cut` (deliberately abrupt). The defaults are fine
   most of the time.
+- **Showpieces** (`swarm`, `tower`, `dots`) are the moments people remember.
+  Two or three a deck, never two in a row, each on a figure that earns it.
+  One `swarm` at most: it is for THE number.
 - **The boring opener** (`type: "boring"`) is a one-time joke: a plain
   default slide that falls apart when you press →. Use it for a talk
   about changing how something is done, and only as slide 1.

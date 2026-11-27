@@ -60,6 +60,10 @@ TYPES = {
     "quote":     {"req": {"text"}, "opt": {"highlight", "by", "role"}},
     "image":     {"req": {"src", "alt"}, "opt": {"title", "caption", "fit", "source"}},
     "end":       {"req": set(), "opt": {"kicker", "title", "highlight", "sub", "contact"}},
+    # spectacle: particles and 3D (each falls back to number / bars without WebGL)
+    "swarm":     {"req": {"value", "label"}, "opt": {"kicker", "context", "source"}},
+    "dots":      {"req": {"count", "label"}, "opt": {"total", "kicker", "context", "source"}},
+    "tower":     {"req": {"title", "items"}, "opt": {"kicker", "highlight", "prefix", "suffix", "callout", "source"}},
 }
 WORDS = {  # field: max words
     "title": 12, "text": 18, "sub": 26, "then": 26, "label": 14, "context": 30, "callout": 26,
@@ -97,6 +101,12 @@ def validate(deck: dict, base: Path) -> tuple[list[str], list[str]]:
     slides = deck.get("slides")
     if not isinstance(slides, list) or not slides:
         return errs + ["deck: \"slides\" must be a non-empty list"], warns
+    shows = [n for n, s in enumerate(slides, 1) if isinstance(s, dict) and s.get("type") in ("swarm", "tower", "dots")]
+    if sum(1 for s in slides if isinstance(s, dict) and s.get("type") == "swarm") > 1:
+        errs.append("deck: more than one swarm; it is for the one number that matters")
+    for a, b2 in zip(shows, shows[1:]):
+        if b2 == a + 1:
+            warns.append(f"slides {a} and {b2} are both showpieces; put a calm slide between them")
     if len(slides) > 24:
         warns.append(f"{len(slides)} slides: a talk that moves is usually 8 to 18. Cut, or split into two decks.")
 
@@ -166,6 +176,23 @@ def validate(deck: dict, base: Path) -> tuple[list[str], list[str]]:
                 errs.append(f"{at}: layout must be rows or columns")
             if s.get("callout") and not any(isinstance(i, dict) and i.get("highlight") for i in s.get("items", [])):
                 warns.append(f"{at}: a callout usually points at a highlighted bar; none is highlighted")
+        if t == "swarm" and len(str(s.get("value", ""))) > 6:
+            errs.append(f"{at}: swarm value \"{s['value']}\" is over 6 characters; particles need a short figure like \"78%\" or \"$1.4M\"")
+        if t == "dots":
+            tot, cnt = s.get("total", 100), s.get("count")
+            if not isinstance(tot, int) or not 10 <= tot <= 400:
+                errs.append(f"{at}: total must be a whole number from 10 to 400 (100 reads best)")
+            elif not isinstance(cnt, int) or not 0 <= cnt <= tot:
+                errs.append(f"{at}: count must be a whole number from 0 to total ({tot})")
+        if t == "tower":
+            def tw(i, it):
+                if not isinstance(it, dict) or "label" not in it or not is_num(it.get("value")) or it.get("value", -1) < 0:
+                    errs.append(f"{at}: item {i} needs a \"label\" and a numeric \"value\" of zero or more")
+                elif len(str(it["label"])) > 16:
+                    errs.append(f"{at}: item {i} label is over 16 characters; it sits under a tower")
+            items_check("items", 2, 7, tw)
+            if s.get("callout") and not any(isinstance(i, dict) and i.get("highlight") for i in s.get("items", [])):
+                warns.append(f"{at}: a callout usually points at a highlighted tower; none is highlighted")
         if t == "line":
             def pt(i, it):
                 if not isinstance(it, dict) or "label" not in it or not is_num(it.get("value")):
@@ -310,7 +337,7 @@ def build(deck_path: Path, out: Path | None = None) -> Path:
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
         f"<title>{html.escape(deck.get('title', 'Deck'))}</title>"
         f"<style>{font_css()}\n{(ENGINE / 'deck.css').read_text(encoding='utf-8')}</style></head>"
-        "<body><canvas id=\"bg\"></canvas><div id=\"stage\"></div><canvas id=\"fx\"></canvas>"
+        "<body><canvas id=\"bg\"></canvas><canvas id=\"scene\"></canvas><div id=\"stage\"></div><canvas id=\"fx\"></canvas>"
         f"<script>window.DECK={data};</script>"
         f"<script>{(ENGINE / 'deck.js').read_text(encoding='utf-8')}</script>"
         "</body></html>\n"
@@ -318,6 +345,10 @@ def build(deck_path: Path, out: Path | None = None) -> Path:
     out = out or deck_path.with_suffix(".html")
     out.write_text(page, encoding="utf-8")
     print(f"built {out}  ({len(deck['slides'])} slides, {out.stat().st_size / 1e6:.1f} MB)")
+    spoken = sum(words(n) for s in deck["slides"] for n in (s.get("notes") if isinstance(s.get("notes"), list) else [s.get("notes") or ""]))
+    steps = sum(max(1, len(s["notes"])) if isinstance(s.get("notes"), list) else 1 for s in deck["slides"])
+    # notes at about 130 spoken words a minute, plus a few seconds for each step to play
+    print(f"talk time from the notes: about {round(spoken / 130 + steps * 3 / 60)} min ({spoken} words, {steps} steps)")
     return out
 
 
@@ -355,7 +386,7 @@ def headless(args: list[str], url: str, timeout: int = 90) -> subprocess.Complet
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
 
 
-def check(html_path: Path) -> int:
+def check(html_path: Path, frames: bool = False) -> int:
     uri = html_path.resolve().as_uri()
     r = headless(["--window-size=1920,1080", "--virtual-time-budget=6000", "--dump-dom"], uri + "?audit")
     m = re.search(r'<pre id="audit">(.*?)</pre>', r.stdout, re.S)
@@ -367,14 +398,17 @@ def check(html_path: Path) -> int:
     shutil.rmtree(shots, ignore_errors=True)
     shots.mkdir()
     jobs = [(i, None) for i in range(1, rep["slides"] + 1)]
+    if frames:  # the first step 0.5 s and 1.5 s in: is the motion going where it should?
+        jobs += [(i, at) for i in range(1, rep["slides"] + 1) for at in (0.5, 1.5)]
     def shoot(job):
-        i, b = job
-        name = f"{i:02d}.png"
-        headless(["--window-size=1920,1080", "--virtual-time-budget=6000", f"--screenshot={shots / name}"], f"{uri}?shot={i}")
+        i, at = job
+        name = f"{i:02d}.png" if at is None else f"{i:02d}-at{at}.png"
+        q = f"?shot={i}" if at is None else f"?shot={i}.1&at={at}"
+        headless(["--window-size=1920,1080", "--virtual-time-budget=6000", f"--screenshot={shots / name}"], uri + q)
         return name
     with cf.ThreadPoolExecutor(max_workers=4) as ex:
         names = list(ex.map(shoot, jobs))
-    tiles = "".join(f'<figure><img src="{n}"><figcaption>{n[:2]}</figcaption></figure>' for n in names if (shots / n).exists())
+    tiles = "".join(f'<figure><img src="{n}"><figcaption>{n[:-4]}</figcaption></figure>' for n in sorted(names) if (shots / n).exists())
     (shots / "index.html").write_text(
         "<!doctype html><meta charset=utf-8><title>Contact sheet</title><style>body{margin:0;background:#111;color:#aaa;"
         "font:13px monospace;padding:20px}main{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}"
@@ -409,6 +443,7 @@ def main(argv=None) -> int:
     ap.add_argument("deck", type=Path, help="path to a deck.json (or, with --new, a folder)")
     ap.add_argument("-o", "--out", type=Path, help="output .html (default: next to deck.json)")
     ap.add_argument("--check", action="store_true", help="screenshot every slide and audit the layout")
+    ap.add_argument("--frames", action="store_true", help="with --check, also shoot each slide 0.5 s and 1.5 s into its animation")
     ap.add_argument("--pdf", action="store_true", help="also save a PDF")
     ap.add_argument("--new", action="store_true", help="start a deck in the given folder")
     ap.add_argument("--validate", action="store_true", help="only check deck.json against the rules")
@@ -427,7 +462,7 @@ def main(argv=None) -> int:
     out = build(a.deck, a.out)
     rc = 0
     if a.check:
-        rc = check(out)
+        rc = check(out, a.frames)
     if a.pdf:
         pdf(out)
     return rc

@@ -1,8 +1,10 @@
 # deck-kit
 
-Presentations that move: big type that writes itself in, charts that draw,
-numbers that count up, ink and iris transitions over slow shader
-backgrounds. Inspired by *The Last Boring Slide*. You (or Claude) write a
+Presentations that move: a headline number that forms out of thousands of
+particles, a comparison that rises as a lit 3D skyline while the camera
+orbits, proportions as dots that light up one by one, type that writes
+itself in, charts that draw, ink and iris transitions over slow shader
+backgrounds. Move the mouse and the particles scatter and the camera turns. Inspired by *The Last Boring Slide*. You (or Claude) write a
 short `deck.json`; one command turns it into a single offline `.html` file
 that plays full screen in Edge or Chrome, plus a PDF to send round.
 
@@ -36,7 +38,7 @@ By hand:
 
 ```powershell
 python build.py --new decks/q4-review          # a starter deck.json
-python build.py decks/q4-review/deck.json --check   # build + screenshots + layout audit
+python build.py decks/q4-review/deck.json --check --frames   # build, screenshots (finished and mid-motion), layout audit
 python build.py decks/q4-review/deck.json --pdf     # a PDF to send
 ```
 
@@ -82,7 +84,7 @@ and in each deck write `"theme": "../firm-theme.json"`.
 | `docs/SLIDES.md` | every slide type and its fields |
 | `build.py` | check, build, screenshot, PDF; standard library only |
 | `engine/` | the player (`deck.js`), styles, fonts |
-| `decks/example/` | an invented sample using every slide type |
+| `decks/example/` | an invented sample using every slide type, showpieces included |
 | `tests/` | `python -m unittest` |
 
 Fonts: Inter, Space Grotesk, JetBrains Mono and Newsreader, under the SIL
