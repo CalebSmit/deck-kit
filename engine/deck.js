@@ -181,10 +181,10 @@ function runFits(S) {
 /* ---------- slide types ---------- */
 const DEFAULT_TRANSITION = { title: 'ink', section: 'split', statement: 'ink', number: 'iris', bars: 'wipe', line: 'wipe',
   compare: 'blinds', steps: 'wipe', list: 'wipe', grid: 'wipe', table: 'wipe', quote: 'fade', image: 'fade', end: 'ink', boring: 'cut',
-  swarm: 'iris', dots: 'wipe', tower: 'ink' };
+  swarm: 'iris', dots: 'wipe', tower: 'ink', range: 'wipe' };
 const DEFAULT_BG = { title: 'aurora', section: 'grid', statement: 'contour', number: 'halftone', bars: 'plain', line: 'plain',
   compare: 'plain', steps: 'field', list: 'plain', grid: 'plain', table: 'plain', quote: 'rays', image: 'plain', end: 'aurora', boring: 'none',
-  swarm: 'plain', dots: 'plain', tower: 'plain' };
+  swarm: 'plain', dots: 'plain', tower: 'plain', range: 'plain' };
 
 function kickerEl(S, pad, d, b = 0) {
   if (!d.kicker) return;
@@ -460,6 +460,60 @@ const TYPES = {
       if (c.text) el.appendChild(h('p', null, c.text));
       anim(S, el, { k: 'rise', d: .25 + i * .12, u: .9 });
     });
+    sourceEl(S, root, d);
+  },
+
+  /* A football field: each method's range as a floating bar on one shared
+     scale, growing out from its midpoint; the concluded value is a line
+     drawn down through all of them on the next step. */
+  range(S, d, root) {
+    const pad = root.appendChild(h('div', 'pad'));
+    kickerEl(S, pad, d);
+    titleEl(S, pad, d.title, { hl: d.highlight });
+    const items = d.items || [], mk = d.marker;
+    const vals = items.flatMap(i => [+i.low, +i.high]).concat(mk ? [+mk.value] : []);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const span0 = hi - lo || Math.abs(hi) || 1;
+    lo -= span0 * .12; hi += span0 * .12;
+    const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / 4)));
+    const tk = [1, 2, 2.5, 5, 10].map(m => m * step).find(s => (hi - lo) / s <= 6);
+    lo = Math.floor(lo / tk) * tk; hi = Math.ceil(hi / tk) * tk;
+    if (vals.every(v => v >= 0) && lo < 0) lo = 0;
+    const pct = v => 100 * (v - lo) / (hi - lo || 1);
+    const fmt = v => (d.prefix || '') + v + (d.suffix || '');
+    const anyHl = items.some(i => i.highlight);
+    const wrap = pad.appendChild(h('div', 'grow ff-wrap'));
+    const ff = wrap.appendChild(h('div', 'ff'));
+    items.forEach((it, i) => {
+      const lab = ff.appendChild(h('div', 'ff-lab', it.label));
+      anim(S, lab, { k: 'fade', d: .2 + i * .1, u: .6 });
+      const tr = ff.appendChild(h('div', 'ff-track'));
+      const a = pct(+it.low), b = pct(+it.high);
+      const bar = tr.appendChild(h('div', 'ff-bar' + (anyHl && !it.highlight ? ' dull' : '')));
+      Object.assign(bar.style, { left: a + '%', width: Math.max(.4, b - a) + '%' });
+      anim(S, bar, { k: 'grow-x', d: .4 + i * .14, u: 1, e: 'io3' });
+      const l1 = tr.appendChild(h('div', 'ff-v lo', fmt(it.low))); l1.style.right = `calc(${100 - a}% + 16px)`;
+      const l2 = tr.appendChild(h('div', 'ff-v hi', fmt(it.high))); l2.style.left = `calc(${b}% + 16px)`;
+      anim(S, l1, { k: 'fade', d: .9 + i * .14, u: .6 }); anim(S, l2, { k: 'fade', d: .9 + i * .14, u: .6 });
+    });
+    const axis = ff.appendChild(h('div', 'ff-axis')); axis.style.gridColumn = '2';
+    for (let v = lo; v <= hi + 1e-9; v += tk) {
+      const t = axis.appendChild(h('div', 'ff-tick', fmt(+v.toFixed(6)))); t.style.left = pct(v) + '%';
+    }
+    anim(S, axis, { k: 'fade', d: .3, u: .8 });
+    const ov = ff.appendChild(h('div', 'ff-over'));
+    if (mk) {
+      const line = ov.appendChild(h('div', 'ff-mark')); line.style.left = pct(+mk.value) + '%';
+      const ml = ov.appendChild(h('div', 'ff-mlab')); ml.style.left = pct(+mk.value) + '%';
+      ml.appendChild(h('b', null, fmt(mk.value))); if (mk.label) ml.appendChild(h('span', null, mk.label));
+      anim(S, line, { k: 'grow-y', b: 1, d: .05, u: .8, e: 'io3' });
+      anim(S, ml, { k: 'rise', b: 1, d: .5, u: .7, dy: 16 });
+      S.beats = 2;
+    }
+    if (d.callout) {
+      const c = wrap.appendChild(h('div', 'callout ff-call', d.callout));
+      anim(S, c, { k: 'rise', b: mk ? 1 : 1, d: mk ? .9 : .2 }); S.beats = 2;
+    }
     sourceEl(S, root, d);
   },
 

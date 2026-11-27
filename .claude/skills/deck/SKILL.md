@@ -72,6 +72,7 @@ Choosing the type for an idea:
 | A beats B beats C (2 to 7 items) | `tower` (showpiece) or `bars` (calm) |
 | one figure, not the headline | `number` |
 | it moved over time | `line` (use `callout` on the turning point) |
+| ranges side by side: valuation methods, scenarios, estimates | `range` (a football field; `marker` for the conclusion) |
 | the sentence to remember | `statement` |
 | before vs after | `compare` |
 | a plan or process | `steps` with `build: "each"` |

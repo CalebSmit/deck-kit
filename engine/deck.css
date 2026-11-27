@@ -217,3 +217,25 @@ svg.chart .endv { fill: var(--fg); font-family: var(--display); font-weight: var
           font-size: 46px; white-space: nowrap; pointer-events: none; }
 .tw-val.on { color: var(--ac); }
 .tw-lab { position: absolute; transform: translate(-50%, 0); font-size: 25px; white-space: nowrap; opacity: .75; pointer-events: none; }
+
+/* ---- football field (range) ------------------------------------------------ */
+.ff-wrap { display: flex; flex-direction: column; justify-content: center; }
+.ff { position: relative; display: grid; grid-template-columns: 430px 1fr; gap: 34px 36px; align-items: center;
+      padding: 70px 110px 0 0; }
+.ff-lab { font-size: 31px; line-height: 1.2; text-align: right; opacity: .85; }
+.ff-track { position: relative; height: 70px; }
+.ff-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px;
+                    background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.ff-bar { position: absolute; top: 0; bottom: 0; background: var(--ac); border-radius: 6px; transform-origin: 50% 50%; }
+.ff-bar.dull { background: color-mix(in srgb, var(--ac2) 55%, transparent); }
+.ff-v { position: absolute; top: 50%; transform: translateY(-50%); font-family: var(--display);
+        font-weight: var(--display-weight); font-size: 34px; white-space: nowrap; }
+.ff-axis { position: relative; height: 40px; border-top: 2px solid color-mix(in srgb, var(--fg) 28%, transparent); margin-top: 6px; }
+.ff-tick { position: absolute; top: 12px; transform: translateX(-50%); font: 400 21px 'JetBrains Mono', monospace; opacity: .55; white-space: nowrap; }
+.ff-over { position: absolute; left: 466px; right: 110px; top: 0; bottom: 46px; pointer-events: none; }
+.ff-mark { position: absolute; top: 56px; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--fg);
+           transform-origin: 50% 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--bg) 70%, transparent); }
+.ff-mlab { position: absolute; top: -6px; transform: translateX(-50%); white-space: nowrap; text-align: center; }
+.ff-mlab b { font-family: var(--display); font-weight: var(--display-weight); font-size: 40px; margin-right: 12px; }
+.ff-mlab span { font: 500 21px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
+.ff-call { position: relative; margin: 44px 0 0 466px; max-width: 1000px; }

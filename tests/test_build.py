@@ -71,6 +71,10 @@ class Rules(unittest.TestCase):
         self.assertTrue(any("more than one swarm" in e for e in errs(two)))
         self.assertTrue(any("both showpieces" in w for w in build.validate(two, ROOT)[1]))
 
+    def test_range_needs_low_below_high(self):
+        self.assertTrue(any("low is above high" in e for e in one({"type": "range", "title": "t", "items": [{"label": "a", "low": 9, "high": 3}]})))
+        self.assertTrue(any("marker is" in e for e in one({"type": "range", "title": "t", "items": [{"label": "a", "low": 1, "high": 3}], "marker": 2})))
+
     def test_missing_image_is_caught(self):
         self.assertTrue(any("not found" in e for e in one({"type": "image", "src": "nope.png", "alt": "x"})))
 

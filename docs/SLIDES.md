@@ -41,6 +41,12 @@ dims the other bars), `kicker`, `highlight`, `source`.
 `title`*, `points`* (3 to 24 of `{"label", "value"}`), `prefix`/`suffix`, `zero` (`false` to not start at zero),
 `callout` (`{"at": <point index from 0>, "text"}`, a second step), `kicker`, `highlight`, `source`.
 
+## range
+A football field: each method or scenario as a bar from its low to its high on one shared scale.
+`title`*, `items`* (1 to 6 of `{"label" (40 characters), "low", "high", "highlight": true}`),
+`prefix`/`suffix` (`"$"`, `"M"`), `marker` (`{"value", "label"}`: a line drawn down through every bar on
+the next step, such as the concluded value), `callout`, `kicker`, `highlight`, `source`.
+
 ## compare
 `title`*, `left`* and `right`* (`{"label", "points": [up to 4, 12 words each]}`), `kicker`, `highlight`, `source`.
 Left is step 1, right is step 2.

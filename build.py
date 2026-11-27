@@ -57,6 +57,7 @@ TYPES = {
     "list":      {"req": {"title", "items"}, "opt": {"kicker", "highlight", "build", "source"}},
     "grid":      {"req": {"title", "cells"}, "opt": {"kicker", "highlight", "source"}},
     "table":     {"req": {"title", "columns", "rows"}, "opt": {"kicker", "highlight", "highlightRow", "source"}},
+    "range":     {"req": {"title", "items"}, "opt": {"kicker", "highlight", "prefix", "suffix", "marker", "callout", "source"}},
     "quote":     {"req": {"text"}, "opt": {"highlight", "by", "role"}},
     "image":     {"req": {"src", "alt"}, "opt": {"title", "caption", "fit", "source"}},
     "end":       {"req": set(), "opt": {"kicker", "title", "highlight", "sub", "contact"}},
@@ -248,6 +249,21 @@ def validate(deck: dict, base: Path) -> tuple[list[str], list[str]]:
                 if words(it.get("text", "")) > 18 and not long_ok:
                     errs.append(f"{at}: cell {i} text is over 18 words")
             items_check("cells", 2, 6, cell)
+        if t == "range":
+            def rg(i, it):
+                if not isinstance(it, dict) or not it.get("label") or not is_num(it.get("low")) or not is_num(it.get("high")):
+                    errs.append(f"{at}: item {i} needs a \"label\" and numeric \"low\" and \"high\""); return
+                if it["low"] > it["high"]:
+                    errs.append(f"{at}: item {i}: low is above high")
+                if len(str(it["label"])) > 40:
+                    errs.append(f"{at}: item {i} label is over 40 characters")
+                for k in it:
+                    if k not in {"label", "low", "high", "highlight"}:
+                        errs.append(f"{at}: item {i}: unknown field \"{k}\"")
+            items_check("items", 1, 6, rg)
+            m = s.get("marker")
+            if m is not None and (not isinstance(m, dict) or not is_num(m.get("value")) or set(m) - {"value", "label"}):
+                errs.append(f"{at}: marker is {{\"value\": <number>, \"label\": \"Concluded value\"}}")
         if t == "table":
             cols = items_check("columns", 2, 5)
             def row(i, it):

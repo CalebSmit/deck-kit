@@ -205,6 +205,40 @@
       ]
     },
     {
+      "type": "range",
+      "kicker": "Q4 outlook",
+      "title": "Q4 billings land between $1.2M and $1.7M.",
+      "prefix": "$",
+      "suffix": "M",
+      "items": [
+        {
+          "label": "Downside: hiring slips to January",
+          "low": 1.2,
+          "high": 1.35
+        },
+        {
+          "label": "Base: two hires by mid-November",
+          "low": 1.38,
+          "high": 1.52,
+          "highlight": true
+        },
+        {
+          "label": "Upside: tax joins the templates early",
+          "low": 1.5,
+          "high": 1.7
+        }
+      ],
+      "marker": {
+        "value": 1.45,
+        "label": "Budget"
+      },
+      "source": "Source: Q4 forecast model (sample)",
+      "notes": [
+        "Three scenarios, one scale.",
+        "And the budget sits inside the base case."
+      ]
+    },
+    {
       "type": "bars",
       "kicker": "Where the hours went",
       "title": "Most of the week is client work.",
